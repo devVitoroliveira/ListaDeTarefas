@@ -1,6 +1,8 @@
 package com.todolist.list.service;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -24,6 +26,7 @@ import org.springframework.data.domain.Sort;
 import com.todolist.list.dto.TarefaRecordDto;
 import com.todolist.list.exceptions.TarefaNaoEncontradaException;
 import com.todolist.list.model.TarefaModel;
+import com.todolist.list.model.Usuario;
 import com.todolist.list.repository.TarefaRepository;
 
 @ExtendWith(MockitoExtension.class)
@@ -41,24 +44,40 @@ public class TarefaServiceTest {
 
         TarefaRecordDto tarefaRecordDto = new TarefaRecordDto("Tarefa 1", "Descrição 1", true, 1);
 
+        Usuario usuario = new Usuario(
+                "usuario@gmail.com",
+                "senha123",
+                "ROLE_USER");
+        usuario.setId(UUID.randomUUID());
+
         TarefaModel tarefaModel = new TarefaModel();
         tarefaModel.setId(UUID.randomUUID());
         tarefaModel.setNome(tarefaRecordDto.nome());
         tarefaModel.setDescricao(tarefaRecordDto.descricao());
         tarefaModel.setRealizado(tarefaRecordDto.realizado());
         tarefaModel.setPrioridade(tarefaRecordDto.prioridade());
+        tarefaModel.setUsuario(usuario);
 
         List<TarefaModel> tarefas = List.of(tarefaModel);
 
         when(tarefaRepository.save(any(TarefaModel.class))).thenReturn(tarefaModel);
-        when(tarefaRepository.findAll(any(Sort.class))).thenReturn(tarefas);
+        when(tarefaRepository.findAllByUsuarioId(eq(usuario.getId()), eq(Sort.by(Sort.Direction.ASC, "id"))))
+                .thenReturn(tarefas);
 
-        List<TarefaModel> savedTarefas = tarefaService.saveTarefa(tarefaRecordDto);
+        List<TarefaModel> savedTarefas = tarefaService.saveTarefa(tarefaRecordDto, usuario);
 
         assertThat(savedTarefas).hasSize(1);
         assertThat(savedTarefas.get(0).getNome()).isEqualTo("Tarefa 1");
-        assertThat(savedTarefas.get(0).getId()).isNotNull();
-        verify(tarefaRepository).save(any(TarefaModel.class));
+        assertThat(savedTarefas.get(0).getId()).isEqualTo(tarefaModel.getId());
+        assertThat(savedTarefas.get(0).getUsuario()).isNotNull();
+        verify(tarefaRepository).save(argThat(tarefa -> tarefa.getUsuario() != null &&
+                tarefa.getUsuario().getId().equals(usuario.getId()) &&
+                tarefa.getNome().equals(tarefaRecordDto.nome()) &&
+                tarefa.getDescricao().equals(tarefaRecordDto.descricao()) &&
+                tarefa.isRealizado() == tarefaRecordDto.realizado() &&
+                tarefa.getPrioridade() == tarefaRecordDto.prioridade()));
+        verify(tarefaRepository).findAllByUsuarioId(eq(usuario.getId()),
+                eq(Sort.by(Sort.Direction.ASC, "id")));
         verifyNoMoreInteractions(tarefaRepository);
     }
 
@@ -67,13 +86,19 @@ public class TarefaServiceTest {
     void testSaveTarefaFailDataIntegrityViolationException() {
 
         TarefaRecordDto tarefaRecordDto = new TarefaRecordDto("Tarefa 1", "Descrição 1", true, 1);
+        Usuario usuario = new Usuario(
+                "usuario@gmail.com",
+                "senha123",
+                "ROLE_USER");
+        usuario.setId(UUID.randomUUID());
 
         when(tarefaRepository.save(any(TarefaModel.class)))
                 .thenThrow(new DataIntegrityViolationException("Erro de integridade"));
 
-        assertThrows(DataIntegrityViolationException.class, () -> tarefaService.saveTarefa(tarefaRecordDto));
+        assertThrows(DataIntegrityViolationException.class, () -> tarefaService.saveTarefa(tarefaRecordDto, usuario));
         verify(tarefaRepository).save(any(TarefaModel.class));
-        verify(tarefaRepository, never()).findAll(any(Sort.class));
+        verify(tarefaRepository, never()).findAllByUsuarioId(eq(usuario.getId()),
+                eq(Sort.by(Sort.Direction.ASC, "id")));
 
     }
 
@@ -81,28 +106,33 @@ public class TarefaServiceTest {
     @DisplayName("testGetAllTarefasEmpty")
     void testGetAllTarefasEmpty() {
         List<TarefaModel> tarefas = List.of();
-        when(tarefaRepository.findAll(any(Sort.class))).thenReturn(tarefas);
-        List<TarefaModel> tarefasResult = tarefaService.getAllTarefas();
+        UUID usuarioId = UUID.randomUUID();
+        when(tarefaRepository.findAllByUsuarioId(eq(usuarioId), eq(Sort.by(Sort.Direction.ASC, "id"))))
+                .thenReturn(tarefas);
+        List<TarefaModel> tarefasResult = tarefaService.getAllTarefas(usuarioId);
         assertThat(tarefasResult).isNotNull();
         assertThat(tarefasResult).isEmpty();
-        verify(tarefaRepository).findAll(any(Sort.class));
+        verify(tarefaRepository).findAllByUsuarioId(eq(usuarioId), eq(Sort.by(Sort.Direction.ASC, "id")));
     }
 
     @Test
     @DisplayName("testGetAllTarefasSuccess")
     void testGetAllTarefasSuccess() {
         List<TarefaModel> tarefas = List.of(new TarefaModel());
-        when(tarefaRepository.findAll(any(Sort.class))).thenReturn(tarefas);
-        List<TarefaModel> tarefasResult = tarefaService.getAllTarefas();
+        UUID usuarioId = UUID.randomUUID();
+        when(tarefaRepository.findAllByUsuarioId(eq(usuarioId), eq(Sort.by(Sort.Direction.ASC, "id"))))
+                .thenReturn(tarefas);
+        List<TarefaModel> tarefasResult = tarefaService.getAllTarefas(usuarioId);
         assertThat(tarefasResult).isNotNull();
         assertThat(tarefasResult).hasSize(1);
-        verify(tarefaRepository).findAll(any(Sort.class));
+        verify(tarefaRepository).findAllByUsuarioId(eq(usuarioId), eq(Sort.by(Sort.Direction.ASC, "id")));
     }
 
     @Test
     @DisplayName("testGetTarefaByIdSuccess")
     void testGetTarefaByIdSuccess() {
         UUID id = UUID.randomUUID();
+        UUID usuarioId = UUID.randomUUID();
 
         TarefaModel tarefaMock = new TarefaModel();
         tarefaMock.setId(id);
@@ -111,10 +141,10 @@ public class TarefaServiceTest {
         tarefaMock.setPrioridade(3);
         tarefaMock.setRealizado(true);
 
-        when(tarefaRepository.findById(any(UUID.class))).thenReturn(Optional.of(tarefaMock));
+        when(tarefaRepository.findByIdAndUsuarioId(id, usuarioId)).thenReturn(Optional.of(tarefaMock));
 
         // 4. Execução
-        List<TarefaModel> resultado = tarefaService.getTarefaById(id);
+        List<TarefaModel> resultado = tarefaService.getTarefaById(id, usuarioId);
 
         assertThat(resultado).isNotNull();
         assertThat(resultado).hasSize(1);
@@ -123,24 +153,26 @@ public class TarefaServiceTest {
         assertThat(resultado.get(0).getPrioridade()).isEqualTo(3);
         assertThat(resultado.get(0).isRealizado()).isTrue();
 
-        verify(tarefaRepository).findById(any(UUID.class));
+        verify(tarefaRepository).findByIdAndUsuarioId(id, usuarioId);
     }
 
     @Test
     @DisplayName("testGetTarefaByIdNotFound")
     void testGetTarefaByIdNotFound() {
         UUID id = UUID.randomUUID();
-        when(tarefaRepository.findById(any(UUID.class)))
+        UUID usuarioId = UUID.randomUUID();
+        when(tarefaRepository.findByIdAndUsuarioId(id, usuarioId))
                 .thenThrow(new TarefaNaoEncontradaException("Tarefa não encontrada"));
-        assertThrows(TarefaNaoEncontradaException.class, () -> tarefaService.getTarefaById(id));
-        verify(tarefaRepository).findById(any(UUID.class));
+        assertThrows(TarefaNaoEncontradaException.class, () -> tarefaService.getTarefaById(id, usuarioId));
+        verify(tarefaRepository).findByIdAndUsuarioId(id, usuarioId);
     }
 
     @Test
     @DisplayName("testUpdateTarefaSucess")
     void testUpdateTarefaSucess() {
         UUID id = UUID.randomUUID();
-        TarefaRecordDto tarefaRecordDto = new TarefaRecordDto("Tarefa 1", "Descrição 1", true, 1);
+        UUID usuarioId = UUID.randomUUID();
+        TarefaRecordDto tarefaRecordDto = new TarefaRecordDto("Tarefa 1", "Descrição 1", true, 1);
 
         TarefaModel tarefaModel2 = new TarefaModel();
         tarefaModel2.setId(id);
@@ -157,19 +189,20 @@ public class TarefaServiceTest {
         tarefaModel.setPrioridade(tarefaRecordDto.prioridade());
 
         List<TarefaModel> tarefas = List.of(tarefaModel);
-        when(tarefaRepository.findById(any(UUID.class))).thenReturn(Optional.of(tarefaModel2));
+        when(tarefaRepository.findByIdAndUsuarioId(id, usuarioId)).thenReturn(Optional.of(tarefaModel2));
         when(tarefaRepository.save(any(TarefaModel.class))).thenReturn(tarefaModel);
-        when(tarefaRepository.findAll(any(Sort.class))).thenReturn(tarefas);
-        List<TarefaModel> tarefasResult = tarefaService.updateTarefa(id, tarefaRecordDto);
+        when(tarefaRepository.findAllByUsuarioId(eq(usuarioId), eq(Sort.by(Sort.Direction.ASC, "id"))))
+                .thenReturn(tarefas);
+        List<TarefaModel> tarefasResult = tarefaService.updateTarefa(id, tarefaRecordDto, usuarioId);
         assertThat(tarefasResult).isNotNull();
         assertThat(tarefasResult).hasSize(1);
         assertThat(tarefasResult.get(0).getNome()).isEqualTo("Tarefa 1");
-        assertThat(tarefasResult.get(0).getDescricao()).isEqualTo("Descrição 1");
+        assertThat(tarefasResult.get(0).getDescricao()).isEqualTo("Descrição 1");
         assertThat(tarefasResult.get(0).isRealizado()).isEqualTo(true);
         assertThat(tarefasResult.get(0).getPrioridade()).isEqualTo(1);
-        verify(tarefaRepository).findById(any(UUID.class));
+        verify(tarefaRepository).findByIdAndUsuarioId(id, usuarioId);
         verify(tarefaRepository).save(any(TarefaModel.class));
-        verify(tarefaRepository).findAll(any(Sort.class));
+        verify(tarefaRepository).findAllByUsuarioId(eq(usuarioId), eq(Sort.by(Sort.Direction.ASC, "id")));
         verifyNoMoreInteractions(tarefaRepository);
     }
 
@@ -177,13 +210,15 @@ public class TarefaServiceTest {
     @DisplayName("testUpdateTarefaNotFound")
     void testUpdateTarefaNotFound() {
         UUID id = UUID.randomUUID();
-        TarefaRecordDto tarefaRecordDto = new TarefaRecordDto("Tarefa 1", "Descrição 1", true, 1);
-        when(tarefaRepository.findById(any(UUID.class)))
+        UUID usuarioId = UUID.randomUUID();
+        TarefaRecordDto tarefaRecordDto = new TarefaRecordDto("Tarefa 1", "Descrição 1", true, 1);
+        when(tarefaRepository.findByIdAndUsuarioId(id, usuarioId))
                 .thenThrow(new TarefaNaoEncontradaException("Tarefa não encontrada"));
-        assertThrows(TarefaNaoEncontradaException.class, () -> tarefaService.updateTarefa(id, tarefaRecordDto));
-        verify(tarefaRepository).findById(any(UUID.class));
+        assertThrows(TarefaNaoEncontradaException.class,
+                () -> tarefaService.updateTarefa(id, tarefaRecordDto, usuarioId));
+        verify(tarefaRepository).findByIdAndUsuarioId(id, usuarioId);
         verify(tarefaRepository, never()).save(any(TarefaModel.class));
-        verify(tarefaRepository, never()).findAll(any(Sort.class));
+        verify(tarefaRepository, never()).findAllByUsuarioId(eq(usuarioId), eq(Sort.by(Sort.Direction.ASC, "id")));
         verifyNoMoreInteractions(tarefaRepository);
     }
 
@@ -191,13 +226,15 @@ public class TarefaServiceTest {
     @DisplayName("testUpdateTarefaDataIntegrityViolationException")
     void testUpdateTarefaDataIntegrityViolationException() {
         UUID id = UUID.randomUUID();
-        TarefaRecordDto tarefaRecordDto = new TarefaRecordDto("Tarefa 1", "Descrição 1", true, 1);
-        when(tarefaRepository.findById(any(UUID.class)))
+        UUID usuarioId = UUID.randomUUID();
+        TarefaRecordDto tarefaRecordDto = new TarefaRecordDto("Tarefa 1", "Descrição 1", true, 1);
+        when(tarefaRepository.findByIdAndUsuarioId(id, usuarioId))
                 .thenReturn(Optional.of(new TarefaModel()));
         when(tarefaRepository.save(any(TarefaModel.class)))
                 .thenThrow(new DataIntegrityViolationException("Erro ao salvar"));
-        assertThrows(DataIntegrityViolationException.class, () -> tarefaService.updateTarefa(id, tarefaRecordDto));
-        verify(tarefaRepository).findById(any(UUID.class));
+        assertThrows(DataIntegrityViolationException.class,
+                () -> tarefaService.updateTarefa(id, tarefaRecordDto, usuarioId));
+        verify(tarefaRepository).findByIdAndUsuarioId(id, usuarioId);
         verify(tarefaRepository).save(any(TarefaModel.class));
         verifyNoMoreInteractions(tarefaRepository);
     }
@@ -206,6 +243,7 @@ public class TarefaServiceTest {
     @DisplayName("testDeleteTarefaSucess")
     void testDeleteTarefaSucess() {
         UUID id = UUID.randomUUID();
+        UUID usuarioId = UUID.randomUUID();
         TarefaModel tarefaModel = new TarefaModel();
         tarefaModel.setId(id);
         tarefaModel.setNome("Tarefa 1");
@@ -213,26 +251,28 @@ public class TarefaServiceTest {
         tarefaModel.setRealizado(false);
         tarefaModel.setPrioridade(2);
         List<TarefaModel> tarefas = List.of();
-        when(tarefaRepository.findById(any(UUID.class))).thenReturn(Optional.of(tarefaModel));
-        when(tarefaRepository.findAll(any(Sort.class))).thenReturn(tarefas);
+        when(tarefaRepository.findByIdAndUsuarioId(id, usuarioId)).thenReturn(Optional.of(tarefaModel));
+        when(tarefaRepository.findAllByUsuarioId(eq(usuarioId), eq(Sort.by(Sort.Direction.ASC, "id"))))
+                .thenReturn(tarefas);
 
-        List<TarefaModel> tarefasResult = tarefaService.deleteTarefa(id);
+        List<TarefaModel> tarefasResult = tarefaService.deleteTarefa(id, usuarioId);
         assertThat(tarefasResult).isNotNull();
         assertThat(tarefasResult).isEmpty();
-        verify(tarefaRepository).findById(any(UUID.class));
+        verify(tarefaRepository).findByIdAndUsuarioId(id, usuarioId);
         verify(tarefaRepository).delete(any(TarefaModel.class));
-        verify(tarefaRepository).findAll(any(Sort.class));
+        verify(tarefaRepository).findAllByUsuarioId(eq(usuarioId), eq(Sort.by(Sort.Direction.ASC, "id")));
     }
 
     @Test
     @DisplayName("testDeleteTarefaIdNotFound")
     void testDeleteTarefaIdNotFound() {
         UUID id = UUID.randomUUID();
-        when(tarefaRepository.findById(any(UUID.class)))
+        UUID usuarioId = UUID.randomUUID();
+        when(tarefaRepository.findByIdAndUsuarioId(id, usuarioId))
                 .thenThrow(new TarefaNaoEncontradaException("Tarefa não encontrada"));
-        assertThrows(TarefaNaoEncontradaException.class, () -> tarefaService.deleteTarefa(id));
-        verify(tarefaRepository).findById(any(UUID.class));
+        assertThrows(TarefaNaoEncontradaException.class, () -> tarefaService.deleteTarefa(id, usuarioId));
+        verify(tarefaRepository).findByIdAndUsuarioId(id, usuarioId);
         verify(tarefaRepository, never()).delete(any(TarefaModel.class));
-        verify(tarefaRepository, never()).findAll(any(Sort.class));
+        verify(tarefaRepository, never()).findAllByUsuarioId(eq(usuarioId), eq(Sort.by(Sort.Direction.ASC, "id")));
     }
 }

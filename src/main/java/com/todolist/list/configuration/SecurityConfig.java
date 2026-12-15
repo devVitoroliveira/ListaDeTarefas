@@ -1,6 +1,5 @@
 package com.todolist.list.configuration;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -19,8 +18,11 @@ import com.todolist.list.security.SecurityFilter;
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
-    @Autowired
-    private SecurityFilter securityFilter;
+    private final SecurityFilter securityFilter;
+
+    SecurityConfig(SecurityFilter securityFilter) {
+        this.securityFilter = securityFilter;
+    }
 
     // O Spring Security vai usar este Bean para verificar email e senha no banco
     @Bean
