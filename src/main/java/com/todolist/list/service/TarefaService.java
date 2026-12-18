@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import com.todolist.list.dto.TarefaRecordDto;
 import com.todolist.list.exceptions.TarefaNaoEncontradaException;
 import com.todolist.list.model.TarefaModel;
+import com.todolist.list.model.Usuario;
 import com.todolist.list.repository.TarefaRepository;
 
 @Service
@@ -22,20 +23,21 @@ public class TarefaService {
         this.tarefaRepository = tarefaRepository;
     }
 
-    public List<TarefaModel> saveTarefa(TarefaRecordDto tarefa) {
+    public List<TarefaModel> saveTarefa(TarefaRecordDto tarefa, Usuario usuario) {
         var tarefaModel = new TarefaModel();
         BeanUtils.copyProperties(tarefa, tarefaModel);
+        tarefaModel.setUsuario(usuario);
         tarefaRepository.save(tarefaModel);
-        return getAllTarefas();
+        return getAllTarefas(usuario.getId());
     }
 
-    public List<TarefaModel> getAllTarefas() {
+    public List<TarefaModel> getAllTarefas(UUID usuarioId) {
         Sort s = Sort.by(Sort.Direction.ASC, "id");
-        return tarefaRepository.findAll(s);
+        return tarefaRepository.findAllByUsuarioId(usuarioId, s);
     }
 
-    public List<TarefaModel> getTarefaById(UUID id) {
-        Optional<TarefaModel> tarefaOptional = tarefaRepository.findById(id);
+    public List<TarefaModel> getTarefaById(UUID id, UUID usuarioId) {
+        Optional<TarefaModel> tarefaOptional = tarefaRepository.findByIdAndUsuarioId(id, usuarioId);
         if (tarefaOptional.isPresent()) {
             TarefaModel tarefa = tarefaOptional.get();
             return List.of(tarefa);
@@ -44,24 +46,24 @@ public class TarefaService {
         }
     }
 
-    public List<TarefaModel> updateTarefa(UUID id, TarefaRecordDto tarefa) {
-        Optional<TarefaModel> tarefaOptional = tarefaRepository.findById(id);
+    public List<TarefaModel> updateTarefa(UUID id, TarefaRecordDto tarefa, UUID usuarioId) {
+        Optional<TarefaModel> tarefaOptional = tarefaRepository.findByIdAndUsuarioId(id, usuarioId);
         if (tarefaOptional.isPresent()) {
             TarefaModel tarefaToUpdate = tarefaOptional.get();
             BeanUtils.copyProperties(tarefa, tarefaToUpdate);
             tarefaRepository.save(tarefaToUpdate);
-            return getAllTarefas();
+            return getAllTarefas(usuarioId);
         } else {
             throw new TarefaNaoEncontradaException("Tarefa com ID " + id + " não encontrada.");
         }
     }
 
-    public List<TarefaModel> deleteTarefa(UUID id) {
-        Optional<TarefaModel> tarefaOptional = tarefaRepository.findById(id);
+    public List<TarefaModel> deleteTarefa(UUID id, UUID usuarioId) {
+        Optional<TarefaModel> tarefaOptional = tarefaRepository.findByIdAndUsuarioId(id, usuarioId);
         if (tarefaOptional.isPresent()) {
             TarefaModel tarefaToDelete = tarefaOptional.get();
             tarefaRepository.delete(tarefaToDelete);
-            return getAllTarefas();
+            return getAllTarefas(usuarioId);
         } else {
             throw new TarefaNaoEncontradaException("Tarefa com ID " + id + " não encontrada.");
         }

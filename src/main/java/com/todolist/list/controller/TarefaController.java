@@ -10,6 +10,7 @@ import org.springframework.hateoas.CollectionModel;
 import org.springframework.hateoas.EntityModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -26,6 +27,7 @@ import com.todolist.list.dto.TarefaResponseDto;
 import com.todolist.list.exceptions.StandardError;
 import com.todolist.list.model.TarefaModel;
 import com.todolist.list.model.TarefaModelAssembler;
+import com.todolist.list.model.Usuario;
 import com.todolist.list.service.TarefaService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -53,10 +55,10 @@ public class TarefaController {
     @ApiStandardErrors
     @PostMapping
     public ResponseEntity<CollectionModel<EntityModel<TarefaModel>>> createTarefa(
-            @RequestBody @Valid TarefaRecordDto tarefaRecordDto) {
-        List<TarefaModel> savedTarefas = tarefaService.saveTarefa(tarefaRecordDto);
+            @RequestBody @Valid TarefaRecordDto tarefaRecordDto, @AuthenticationPrincipal Usuario usuario) {
+        List<TarefaModel> savedTarefas = tarefaService.saveTarefa(tarefaRecordDto, usuario);
         CollectionModel<EntityModel<TarefaModel>> entityModel = assembler.toCollectionModel(savedTarefas);
-        entityModel.add(linkTo(methodOn(TarefaController.class).getAllTarefas()).withRel("all-tarefas"));
+        entityModel.add(linkTo(methodOn(TarefaController.class).getAllTarefas(usuario)).withRel("all-tarefas"));
         return ResponseEntity.status(HttpStatus.CREATED).body(entityModel);
     }
 
@@ -66,11 +68,12 @@ public class TarefaController {
     @ApiResponse(responseCode = "405", description = "Método HTTP não permitido para o recurso solicitado", content = @Content(mediaType = "application/json", schema = @Schema(implementation = StandardError.class)))
     @ApiResponse(responseCode = "500", description = "Erro interno do servidor", content = @Content(mediaType = "application/json", schema = @Schema(implementation = StandardError.class)))
     @GetMapping
-    public ResponseEntity<CollectionModel<EntityModel<TarefaModel>>> getAllTarefas() {
-        List<TarefaModel> tarefas = tarefaService.getAllTarefas();
+    public ResponseEntity<CollectionModel<EntityModel<TarefaModel>>> getAllTarefas(
+            @AuthenticationPrincipal Usuario usuario) {
+        List<TarefaModel> tarefas = tarefaService.getAllTarefas(usuario.getId());
         CollectionModel<EntityModel<TarefaModel>> collection = assembler.toCollectionModel(tarefas);
-        collection.add(linkTo(methodOn(TarefaController.class).getAllTarefas()).withSelfRel());
-        collection.add(linkTo(methodOn(TarefaController.class).createTarefa(null)).withRel("create-tarefa"));
+        collection.add(linkTo(methodOn(TarefaController.class).getAllTarefas(usuario)).withSelfRel());
+        collection.add(linkTo(methodOn(TarefaController.class).createTarefa(null, usuario)).withRel("create-tarefa"));
         return ResponseEntity.ok(collection);
     }
 
@@ -78,13 +81,14 @@ public class TarefaController {
     @ApiResponse(responseCode = "200", description = "Tarefa encontrada com sucesso", content = @Content(mediaType = "application/json", schema = @Schema(implementation = TarefaResponseDto.class)))
     @ApiStandardErrors
     @GetMapping("/{id}")
-    public ResponseEntity<EntityModel<TarefaModel>> getTarefaById(@PathVariable UUID id) {
-        List<TarefaModel> tarefa = tarefaService.getTarefaById(id);
+    public ResponseEntity<EntityModel<TarefaModel>> getTarefaById(@PathVariable UUID id,
+            @AuthenticationPrincipal Usuario usuario) {
+        List<TarefaModel> tarefa = tarefaService.getTarefaById(id, usuario.getId());
         if (tarefa.isEmpty()) {
             return ResponseEntity.notFound().build();
         }
         EntityModel<TarefaModel> entityModel = assembler.toModel(tarefa.get(0));
-        entityModel.add(linkTo(methodOn(TarefaController.class).getAllTarefas()).withRel("all-tarefas"));
+        entityModel.add(linkTo(methodOn(TarefaController.class).getAllTarefas(usuario)).withRel("all-tarefas"));
         return ResponseEntity.ok(entityModel);
     }
 
@@ -93,13 +97,13 @@ public class TarefaController {
     @ApiStandardErrors
     @PutMapping("/{id}")
     public ResponseEntity<CollectionModel<EntityModel<TarefaModel>>> updateTarefa(@PathVariable UUID id,
-            @RequestBody @Valid TarefaRecordDto tarefaRecordDto) {
-        List<TarefaModel> updatedTarefa = tarefaService.updateTarefa(id, tarefaRecordDto);
+            @RequestBody @Valid TarefaRecordDto tarefaRecordDto, @AuthenticationPrincipal Usuario usuario) {
+        List<TarefaModel> updatedTarefa = tarefaService.updateTarefa(id, tarefaRecordDto, usuario.getId());
         if (updatedTarefa.isEmpty()) {
             return ResponseEntity.notFound().build();
         }
         CollectionModel<EntityModel<TarefaModel>> entityModel = assembler.toCollectionModel(updatedTarefa);
-        entityModel.add(linkTo(methodOn(TarefaController.class).getAllTarefas()).withRel("all-tarefas"));
+        entityModel.add(linkTo(methodOn(TarefaController.class).getAllTarefas(usuario)).withRel("all-tarefas"));
         return ResponseEntity.ok(entityModel);
     }
 
@@ -107,10 +111,11 @@ public class TarefaController {
     @ApiResponse(responseCode = "200", description = "Tarefa deletada com sucesso", content = @Content(mediaType = "application/json", schema = @Schema(implementation = TarefaCollectionResponseDto.class)))
     @ApiStandardErrors
     @DeleteMapping("/{id}")
-    public ResponseEntity<CollectionModel<EntityModel<TarefaModel>>> deleteTarefa(@PathVariable UUID id) {
-        List<TarefaModel> deletedTarefa = tarefaService.deleteTarefa(id);
+    public ResponseEntity<CollectionModel<EntityModel<TarefaModel>>> deleteTarefa(@PathVariable UUID id,
+            @AuthenticationPrincipal Usuario usuario) {
+        List<TarefaModel> deletedTarefa = tarefaService.deleteTarefa(id, usuario.getId());
         CollectionModel<EntityModel<TarefaModel>> entityModel = assembler.toCollectionModel(deletedTarefa);
-        entityModel.add(linkTo(methodOn(TarefaController.class).getAllTarefas()).withRel("all-tarefas"));
+        entityModel.add(linkTo(methodOn(TarefaController.class).getAllTarefas(usuario)).withRel("all-tarefas"));
         return ResponseEntity.ok(entityModel);
     }
 }
