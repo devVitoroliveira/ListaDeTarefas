@@ -10,6 +10,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.mockito.Mockito.doReturn;
 
 import java.util.List;
 import java.util.UUID;
@@ -18,7 +20,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.hateoas.CollectionModel;
 import org.springframework.hateoas.EntityModel;
 import org.springframework.http.MediaType;
@@ -28,11 +32,17 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.todolist.list.dto.TarefaRecordDto;
+import com.todolist.list.configuration.SecurityConfig;
 import com.todolist.list.model.TarefaModel;
 import com.todolist.list.model.TarefaModelAssembler;
+import com.todolist.list.model.Usuario;
+import com.todolist.list.repository.UsuarioRepository;
+import com.todolist.list.security.TokenService;
 import com.todolist.list.service.TarefaService;
 
 @WebMvcTest(TarefaController.class)
+@AutoConfigureMockMvc
+@Import(SecurityConfig.class)
 public class TarefaControllerTest {
 
         @Autowired
@@ -50,6 +60,12 @@ public class TarefaControllerTest {
         @MockitoBean
         private TarefaModelAssembler tarefaModelAssembler;
 
+        @MockitoBean
+        private TokenService tokenService;
+
+        @MockitoBean
+        private UsuarioRepository usuarioRepository;
+
         private TarefaRecordDto tarefaRecordDto;
 
         private TarefaRecordDto tarefaRecordDtoatualizado;
@@ -61,6 +77,8 @@ public class TarefaControllerTest {
         private String url;
 
         private UUID id;
+
+        private Usuario usuario;
 
         private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -85,23 +103,32 @@ public class TarefaControllerTest {
                                 .build();
                 jsonPut = objectMapper.writeValueAsString(tarefaRecordDtoatualizado);
 
+                usuario = new Usuario("usuario@gmail.com",
+                                "senha123",
+                                "ROLE_USER");
+                usuario.setId(UUID.randomUUID());
         }
 
         @Test
         @DisplayName("Deve retornar a tarefa salva com status 201 ao salvar tarefa em post")
         public void deveRetornarTarefaSalvaEmPost() throws Exception {
-                when(tarefaService.saveTarefa(tarefaRecordDto)).thenReturn(List.of(tarefaModel));
-                when(tarefaModelAssembler.toCollectionModel(List.of(tarefaModel)))
-                                .thenReturn(CollectionModel.of(List.of(EntityModel.of(tarefaModel))));
+                doReturn(List.of(tarefaModel))
+                                .when(tarefaService)
+                                .saveTarefa(tarefaRecordDto, usuario);
+
+                doReturn(CollectionModel.of(List.of(EntityModel.of(tarefaModel))))
+                                .when(tarefaModelAssembler)
+                                .toCollectionModel(List.of(tarefaModel));
 
                 mockMvc.perform(post(url)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
                                 .andExpect(status().isCreated())
                                 .andExpect(jsonPath("$._links.all-tarefas.href").exists());
 
-                verify(tarefaService).saveTarefa(tarefaRecordDto);
+                verify(tarefaService).saveTarefa(tarefaRecordDto, usuario);
                 verify(tarefaModelAssembler).toCollectionModel(List.of(tarefaModel));
                 verifyNoMoreInteractions(tarefaService, tarefaModelAssembler);
         }
@@ -118,6 +145,7 @@ public class TarefaControllerTest {
                 jsonPost = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(post(url)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -138,6 +166,7 @@ public class TarefaControllerTest {
                 jsonPost = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(post(url)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -158,6 +187,7 @@ public class TarefaControllerTest {
                 jsonPost = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(post(url)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -178,6 +208,7 @@ public class TarefaControllerTest {
                 jsonPost = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(post(url)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -198,6 +229,7 @@ public class TarefaControllerTest {
                 jsonPost = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(post(url)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -218,6 +250,7 @@ public class TarefaControllerTest {
                 jsonPost = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(post(url)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -238,6 +271,7 @@ public class TarefaControllerTest {
                 jsonPost = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(post(url)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -258,6 +292,7 @@ public class TarefaControllerTest {
                 jsonPost = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(post(url)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -278,6 +313,7 @@ public class TarefaControllerTest {
                 jsonPost = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(post(url)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -298,6 +334,7 @@ public class TarefaControllerTest {
                 jsonPost = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(post(url)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -318,6 +355,7 @@ public class TarefaControllerTest {
                 jsonPost = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(post(url)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -338,6 +376,7 @@ public class TarefaControllerTest {
                 jsonPost = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(post(url)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -358,6 +397,7 @@ public class TarefaControllerTest {
                 jsonPost = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(post(url)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -378,6 +418,7 @@ public class TarefaControllerTest {
                 jsonPost = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(post(url)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -398,6 +439,7 @@ public class TarefaControllerTest {
                 jsonPost = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(post(url)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -418,6 +460,7 @@ public class TarefaControllerTest {
                 jsonPost = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(post(url)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -438,6 +481,7 @@ public class TarefaControllerTest {
                 jsonPost = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(post(url)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -458,6 +502,7 @@ public class TarefaControllerTest {
                 jsonPost = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(post(url)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -479,6 +524,7 @@ public class TarefaControllerTest {
                 jsonPost = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(post(url)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -500,6 +546,7 @@ public class TarefaControllerTest {
                 jsonPost = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(post(url)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -521,6 +568,7 @@ public class TarefaControllerTest {
                 jsonPost = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(post(url)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -542,6 +590,7 @@ public class TarefaControllerTest {
                 jsonPost = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(post(url)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -563,6 +612,7 @@ public class TarefaControllerTest {
                 jsonPost = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(post(url)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -584,6 +634,7 @@ public class TarefaControllerTest {
                 jsonPost = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(post(url)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -605,6 +656,7 @@ public class TarefaControllerTest {
                 jsonPost = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(post(url)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -625,6 +677,7 @@ public class TarefaControllerTest {
                 jsonPost = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(post(url)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -637,6 +690,7 @@ public class TarefaControllerTest {
         @DisplayName("Deve retornar recurso não encontrado com status 404 quando a URL estiver incorreta em post")
         public void deveRetornarRecursoNaoEncontradoQuandoUrlEstiverIncorretaEmPost() throws Exception {
                 mockMvc.perform(post("/task") // URL incorreta(não existe mapeamento para essa URL)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -649,6 +703,7 @@ public class TarefaControllerTest {
         @DisplayName("Deve retornar método não permitido com status 405 quando a URL estiver incorreta em post")
         public void deveRetornarMetodoNaoPermitidoQuandoUrlEstiverIncorretaEmPost() throws Exception {
                 mockMvc.perform(post("/tarefa/1") // Método não permitido para essa URL(não existe mapeamento para essa URL com método POST)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -662,6 +717,7 @@ public class TarefaControllerTest {
         public void deveRetornarRequisicaoInvalidaQuandoJsonMalFormadoEmPost() throws Exception {
                 String jsonInvalido = "{ \"nome\": \"Tarefa Teste\", \"descricao\": \"Descrição da Tarefa Teste\", \"realizado\": false,"; // JSON inválido(faltando fechamento de chaves e colchetes, além de não conter o campo prioridade)
                 mockMvc.perform(post(url)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonInvalido)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -673,18 +729,19 @@ public class TarefaControllerTest {
         @Test
         @DisplayName("Deve retornar a lista de tarefas com status 200 quando for bem sucedido em getAll")
         public void deveRetornarListaDeTarefasEmGetAll() throws Exception {
-                when(tarefaService.getAllTarefas()).thenReturn(List.of(tarefaModel));
+                when(tarefaService.getAllTarefas(usuario.getId())).thenReturn(List.of(tarefaModel));
                 when(tarefaModelAssembler.toCollectionModel(List.of(tarefaModel)))
                                 .thenReturn(CollectionModel.of(List.of(EntityModel.of(tarefaModel))));
 
                 mockMvc.perform(get(url)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$._embedded.tarefaModelList").exists());
 
-                verify(tarefaService).getAllTarefas();
+                verify(tarefaService).getAllTarefas(usuario.getId());
                 verify(tarefaModelAssembler).toCollectionModel(List.of(tarefaModel));
                 verifyNoMoreInteractions(tarefaService, tarefaModelAssembler);
         }
@@ -692,16 +749,17 @@ public class TarefaControllerTest {
         @Test
         @DisplayName("Deve retornar uma lista vazia com status 200 quando não houver tarefas cadastradas em getAll")
         public void deveRetornarTarefaNaoEncontradaEmGetAll() throws Exception {
-                when(tarefaService.getAllTarefas()).thenReturn(List.of());
+                when(tarefaService.getAllTarefas(usuario.getId())).thenReturn(List.of());
                 when(tarefaModelAssembler.toCollectionModel(List.of())).thenReturn(CollectionModel.of(List.of()));
 
                 mockMvc.perform(get(url)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
                                 .andExpect(status().isOk());
 
-                verify(tarefaService).getAllTarefas();
+                verify(tarefaService).getAllTarefas(usuario.getId());
                 verifyNoMoreInteractions(tarefaService);
         }
 
@@ -709,6 +767,7 @@ public class TarefaControllerTest {
         @DisplayName("Deve retornar recurso não encontrado com status 404 quando a URL estiver incorreta em getAll")
         public void deveRetornarRecursoNaoEncontradoQuandoUrlEstiverIncorretaEmGetAll() throws Exception {
                 mockMvc.perform(get("/task") // URL incorreta(não existe mapeamento para essa URL)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -720,17 +779,18 @@ public class TarefaControllerTest {
         @Test
         @DisplayName("Deve retornar uma tarefa da lista de tarefas com status 200 quando for bem sucedido em getById")
         public void deveRetornarTarefa() throws Exception {
-                when(tarefaService.getTarefaById(id)).thenReturn(List.of(tarefaModel));
+                when(tarefaService.getTarefaById(id, usuario.getId())).thenReturn(List.of(tarefaModel));
                 when(tarefaModelAssembler.toModel(tarefaModel)).thenReturn(EntityModel.of(tarefaModel));
 
                 mockMvc.perform(get("/tarefa/" + id)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$._links.all-tarefas.href").exists());
 
-                verify(tarefaService).getTarefaById(id);
+                verify(tarefaService).getTarefaById(id, usuario.getId());
                 verify(tarefaModelAssembler).toModel(tarefaModel);
                 verifyNoMoreInteractions(tarefaService, tarefaModelAssembler);
         }
@@ -738,15 +798,16 @@ public class TarefaControllerTest {
         @Test
         @DisplayName("Deve retornar tarefa não encontrada com status 404 quando não houver tarefa cadastrada com o ID informado em getById")
         public void deveRetornarTarefaNaoEncontradaEmGetById() throws Exception {
-                when(tarefaService.getTarefaById(id)).thenReturn(List.of());
+                when(tarefaService.getTarefaById(id, usuario.getId())).thenReturn(List.of());
 
                 mockMvc.perform(get("/tarefa/" + id)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
                                 .andExpect(status().isNotFound());
 
-                verify(tarefaService).getTarefaById(id);
+                verify(tarefaService).getTarefaById(id, usuario.getId());
                 verifyNoMoreInteractions(tarefaService);
         }
 
@@ -754,6 +815,7 @@ public class TarefaControllerTest {
         @DisplayName("Deve retornar recurso não encontrado com status 404 quando a URL estiver incorreta em getById")
         public void deveRetornarRecursoNaoEncontradoQuandoUrlEstiverIncorretaEmGetById() throws Exception {
                 mockMvc.perform(get("/task") // URL incorreta(não existe mapeamento para essa URL)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -767,6 +829,7 @@ public class TarefaControllerTest {
         public void deveRetornarParametroInvalidoQuandoUrlEstiverIncorretaEmGetById() throws Exception {
                 mockMvc.perform(get("/tarefa/abc") // URL incorreta(não existe mapeamento para essa URL com parâmetro
                                 // não numérico)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -783,12 +846,13 @@ public class TarefaControllerTest {
                                 tarefaRecordDtoatualizado.descricao(),
                                 tarefaRecordDtoatualizado.realizado(), tarefaRecordDtoatualizado.prioridade());
 
-                when(tarefaService.updateTarefa(id, tarefaRecordDtoatualizado))
+                when(tarefaService.updateTarefa(id, tarefaRecordDtoatualizado, usuario.getId()))
                                 .thenReturn(List.of(tarefaModelAtualizado));
                 when(tarefaModelAssembler.toCollectionModel(List.of(tarefaModelAtualizado)))
                                 .thenReturn(CollectionModel.of(List.of(EntityModel.of(tarefaModelAtualizado))));
 
                 mockMvc.perform(put("/tarefa/" + id)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPut)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -801,7 +865,7 @@ public class TarefaControllerTest {
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$._links.all-tarefas.href").exists());
 
-                verify(tarefaService).updateTarefa(id, tarefaRecordDtoatualizado);
+                verify(tarefaService).updateTarefa(id, tarefaRecordDtoatualizado, usuario.getId());
                 verify(tarefaModelAssembler).toCollectionModel(List.of(tarefaModelAtualizado));
                 verifyNoMoreInteractions(tarefaService, tarefaModelAssembler);
         }
@@ -809,15 +873,16 @@ public class TarefaControllerTest {
         @Test
         @DisplayName("Deve retornar tarefa não encontrada com status 404 ao atualizar uma tarefa com ID válido que não existe")
         public void deveRetornarTarefaNaoEncontradaQuandoUrlEstiverIncorretaEmUpdateTarefa() throws Exception {
-                when(tarefaService.updateTarefa(id, tarefaRecordDtoatualizado)).thenReturn(List.of());
+                when(tarefaService.updateTarefa(id, tarefaRecordDtoatualizado, usuario.getId())).thenReturn(List.of());
 
                 mockMvc.perform(put("/tarefa/" + id)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPut)
                                 .accept(MediaType.APPLICATION_JSON))
                                 .andExpect(status().isNotFound());
 
-                verify(tarefaService).updateTarefa(id, tarefaRecordDtoatualizado);
+                verify(tarefaService).updateTarefa(id, tarefaRecordDtoatualizado, usuario.getId());
                 verifyNoMoreInteractions(tarefaService);
         }
 
@@ -833,6 +898,7 @@ public class TarefaControllerTest {
                 jsonPut = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(put("/tarefa/" + id)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPut)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -853,6 +919,7 @@ public class TarefaControllerTest {
                 jsonPut = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(put("/tarefa/" + id)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPut)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -873,6 +940,7 @@ public class TarefaControllerTest {
                 jsonPut = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(put("/tarefa/" + id)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPut)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -893,6 +961,7 @@ public class TarefaControllerTest {
                 jsonPut = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(put("/tarefa/" + id)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPut)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -913,6 +982,7 @@ public class TarefaControllerTest {
                 jsonPut = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(put("/tarefa/" + id)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPut)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -933,6 +1003,7 @@ public class TarefaControllerTest {
                 jsonPut = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(put("/tarefa/" + id)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPut)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -953,6 +1024,7 @@ public class TarefaControllerTest {
                 jsonPut = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(put("/tarefa/" + id)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPut)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -973,6 +1045,7 @@ public class TarefaControllerTest {
                 jsonPut = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(put("/tarefa/" + id)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPut)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -993,6 +1066,7 @@ public class TarefaControllerTest {
                 jsonPut = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(put("/tarefa/" + id)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPut)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -1014,6 +1088,7 @@ public class TarefaControllerTest {
                 jsonPut = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(put("/tarefa/" + id)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPut)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -1034,6 +1109,7 @@ public class TarefaControllerTest {
                 jsonPut = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(put("/tarefa/" + id)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPut)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -1054,6 +1130,7 @@ public class TarefaControllerTest {
                 jsonPut = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(put("/tarefa/" + id)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPut)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -1074,6 +1151,7 @@ public class TarefaControllerTest {
                 jsonPut = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(put("/tarefa/" + id)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPut)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -1094,6 +1172,7 @@ public class TarefaControllerTest {
                 jsonPut = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(put("/tarefa/" + id)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPut)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -1114,6 +1193,7 @@ public class TarefaControllerTest {
                 jsonPut = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(put("/tarefa/" + id)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPut)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -1134,6 +1214,7 @@ public class TarefaControllerTest {
                 jsonPut = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(put("/tarefa/" + id)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPut)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -1154,6 +1235,7 @@ public class TarefaControllerTest {
                 jsonPut = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(put("/tarefa/" + id)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPut)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -1174,6 +1256,7 @@ public class TarefaControllerTest {
                 jsonPut = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(put("/tarefa/" + id)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPut)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -1194,6 +1277,7 @@ public class TarefaControllerTest {
                 jsonPut = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(put("/tarefa/" + id)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPut)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -1214,6 +1298,7 @@ public class TarefaControllerTest {
                 jsonPut = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(put("/tarefa/" + id)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPut)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -1234,6 +1319,7 @@ public class TarefaControllerTest {
                 jsonPut = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(put("/tarefa/" + id)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPut)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -1252,6 +1338,7 @@ public class TarefaControllerTest {
                 jsonPut = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(put("/tarefa/" + id)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPut)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -1272,6 +1359,7 @@ public class TarefaControllerTest {
                 jsonPut = objectMapper.writeValueAsString(tarefaRecordDtoInvalido);
 
                 mockMvc.perform(put("/tarefa/" + id)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPut)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -1286,6 +1374,7 @@ public class TarefaControllerTest {
                 String jsonMalFormado = "{ \"nome\": \"Tarefa Teste\", \"descricao\": \"Descrição da Tarefa Teste\", \"realizado\": false,"; // JSON inválido(faltando fechamento de chaves e colchetes, além de não conter o campo prioridade)
 
                 mockMvc.perform(put("/tarefa/" + id)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonMalFormado)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -1299,6 +1388,7 @@ public class TarefaControllerTest {
         public void deveRetornarParametroInvalidoQuandoIdInvalidoEmUpdateTarefa() throws Exception {
                 mockMvc.perform(put("/tarefa/999") // ID inválido(não existe mapeamento para essa URL com parâmetro não
                                 // UUID)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPut)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -1310,6 +1400,7 @@ public class TarefaControllerTest {
         @DisplayName("Deve retornar recurso não encontrado com status 404 quando a URL estiver incorreta em updateTarefa")
         public void deveRetornarRecursoNaoEncontradoQuandoUrlEstiverIncorretaEmUpdateTarefa() throws Exception {
                 mockMvc.perform(put("/task/" + id) // URL incorreta(não existe mapeamento para essa URL)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPut)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -1321,31 +1412,33 @@ public class TarefaControllerTest {
         @Test
         @DisplayName("Deve retornar status 200 ao deletar uma tarefa com ID válido")
         public void deveDeletarTarefaComSucessoEmDeleteTarefa() throws Exception {
-                when(tarefaService.deleteTarefa(id)).thenReturn(List.of(tarefaModel));
+                when(tarefaService.deleteTarefa(id, usuario.getId())).thenReturn(List.of(tarefaModel));
                 when(tarefaModelAssembler.toCollectionModel(List.of(tarefaModel)))
                                 .thenReturn(CollectionModel.of(List.of(EntityModel.of(tarefaModel))));
                 mockMvc.perform(delete("/tarefa/" + id)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPut)
                                 .accept(MediaType.APPLICATION_JSON))
                                 .andExpect(status().isOk());
 
-                verify(tarefaService).deleteTarefa(id);
+                verify(tarefaService).deleteTarefa(id, usuario.getId());
                 verifyNoMoreInteractions(tarefaService);
         }
 
         @Test
         @DisplayName("Deve retornar uma lista vazia com status 200 ao deletar uma tarefa com ID válido que não existe")
         public void deveRetornarTarefaNaoEncontradaQuandoUrlEstiverIncorretaEmDeleteTarefa() throws Exception {
-                when(tarefaService.deleteTarefa(id)).thenReturn(List.of());
+                when(tarefaService.deleteTarefa(id, usuario.getId())).thenReturn(List.of());
                 when(tarefaModelAssembler.toCollectionModel(List.of())).thenReturn(CollectionModel.of(List.of()));
                 mockMvc.perform(delete("/tarefa/" + id)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
                                 .andExpect(status().isOk());
 
-                verify(tarefaService).deleteTarefa(id);
+                verify(tarefaService).deleteTarefa(id, usuario.getId());
                 verifyNoMoreInteractions(tarefaService);
         }
 
@@ -1353,6 +1446,7 @@ public class TarefaControllerTest {
         @DisplayName("Deve retornar parâmetro inválido com status 400 ao deletar uma tarefa com ID inválido")
         public void deveRetornarParametroInvalidoQuandoUrlEstiverIncorretaEmDeleteTarefa() throws Exception {
                 mockMvc.perform(delete("/tarefa/abc") // URL incorreta(não existe mapeamento para essa URL com parâmetro não numérico)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
@@ -1365,6 +1459,7 @@ public class TarefaControllerTest {
         @DisplayName("Deve retornar recurso não encontrado com status 404 quando a URL estiver incorreta em deleteTarefa")
         public void deveRetornarRecursoNaoEncontradoQuandoUrlEstiverIncorretaEmDeleteTarefa() throws Exception {
                 mockMvc.perform(delete("/task/" + id) // URL incorreta(não existe mapeamento para essa URL)
+                                .with(user(usuario))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(jsonPost)
                                 .accept(MediaType.APPLICATION_JSON))
