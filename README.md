@@ -2,7 +2,7 @@
 
 ![CI](https://github.com/devVitoroliveira/ListaDeTarefas/actions/workflows/ci.yml/badge.svg)
 
-API para gerenciamento de tarefas com hipermídias (HATEOAS), documentação (Swagger), validações personalizadas e tratamento de exceções.
+API para gerenciamento de tarefas com hipermídias (HATEOAS), documentação (Swagger), autenticação JWT, validações personalizadas e tratamento de exceções.
 
 ## 🌐 API Online
 
@@ -23,6 +23,8 @@ A API está disponível em produção:
 - [Spring Doc OpenAPI](https://springdoc.org/v2/#spring-webflux-support)
 - [Spring HATEOAS](https://spring.io/projects/spring-hateoas)
 - [PostgreSQL](https://www.postgresql.org/download/)
+- [Spring Security](https://spring.io/projects/spring-security)
+- [java-jwt (Auth0)](https://github.com/auth0/java-jwt)
 
 ## ✨ Funcionalidades
 
@@ -31,22 +33,48 @@ A API está disponível em produção:
 - Validações personalizadas
 - Tratamento global de exceções
 - Documentação interativa com Swagger
+- Autenticação stateless com JWT (Spring Security)
+- Registro e login (/auth/registro e /auth/login)
+- Isolamento de dados multiusuário (cada usuário só vê suas próprias tarefas)
 
-## 🌐 API Endpoints
+## 📡 API Endpoints
 
-| Método   | Endpoint       | Descrição               |
-| :------- | :------------- | :---------------------- |
-| `GET`    | `/tarefa`      | Lista todas as tarefas  |
-| `GET`    | `/tarefa/{id}` | Busca uma tarefa por ID |
-| `POST`   | `/tarefa`      | Cria uma nova tarefa    |
-| `PUT`    | `/tarefa/{id}` | Atualiza uma tarefa     |
-| `DELETE` | `/tarefa/{id}` | Remove uma tarefa       |
+| Método   | Endpoint         | Descrição                       |
+| :------- | :--------------- | :------------------------------ |
+| `GET`    | `/tarefa`        | Lista todas as tarefas          |
+| `GET`    | `/tarefa/{id}`   | Busca uma tarefa por ID         |
+| `POST`   | `/tarefa`        | Cria uma nova tarefa            |
+| `PUT`    | `/tarefa/{id}`   | Atualiza uma tarefa             |
+| `DELETE` | `/tarefa/{id}`   | Remove uma tarefa               |
+| `POST`   | `/auth/registro` | Cadastra um novo usuário        |
+| `POST`   | `/auth/login`    | Autentica e retorna o token JWT |
+
+> Nota: Rotas /auth/\*\* são públicas; todas as /tarefa exigem Authorization: Bearer <token> e a role ROLE_USER.
+
+### Autenticação (pré-requisito)
+
+Todas as rotas `/tarefa` exigem o header `Authorization: Bearer <token>`.
+
+```bash
+# 1. Criar usuário (retorna 201)
+curl -X POST http://localhost:8080/auth/registro \
+  -H "Content-Type: application/json" \
+  -d '{"email":"vitor@email.com","senha":"123456","role":"ROLE_USER"}'
+
+# 2. Login (retorna {"token":"eyJ..."})
+curl -X POST http://localhost:8080/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"vitor@email.com","senha":"123456"}'
+```
+
+Copie o `token` da resposta e use nos exemplos abaixo.
 
 ### Criar Tarefa
 
 ```bash
 curl -X POST http://localhost:8080/tarefa \
-  -H "Content-Type: application/json" \
+ -H "Content-Type: application/json" \
+ -H "Authorization: Bearer eyJhbGci..." \
   -d '{"nome":"Academia","descricao":"Treino de pernas","realizado":false,"prioridade":1}'
 ```
 
@@ -80,7 +108,8 @@ curl -X POST http://localhost:8080/tarefa \
 ### Listar Tarefas
 
 ```bash
-curl http://localhost:8080/tarefa
+curl http://localhost:8080/tarefa \
+ -H "Authorization: Bearer eyJhbGci..."
 ```
 
 ```json
@@ -135,10 +164,10 @@ curl http://localhost:8080/tarefa
             "href": "http://localhost:8080/tarefa/eba75e58-bec5-4a75-a2de-d7ed1eaabea9"
           }
         },
-        "nome": "Comprar pao atualizado",
+        "nome": "Comprar pao",
         "descricao": "Comprar pao na padaria",
-        "realizado": true,
-        "prioridade": 2,
+        "realizado": false,
+        "prioridade": 3,
         "id": "eba75e58-bec5-4a75-a2de-d7ed1eaabea9"
       }
     ]
@@ -153,7 +182,8 @@ curl http://localhost:8080/tarefa
 ### Buscar Tarefa por ID
 
 ```bash
-curl http://localhost:8080/tarefa/eba75e58-bec5-4a75-a2de-d7ed1eaabea9
+curl http://localhost:8080/tarefa/eba75e58-bec5-4a75-a2de-d7ed1eaabea9 \
+ -H "Authorization: Bearer eyJhbGci..."
 ```
 
 ```json
@@ -184,6 +214,7 @@ curl http://localhost:8080/tarefa/eba75e58-bec5-4a75-a2de-d7ed1eaabea9
 
 ```bash
 curl -X PUT http://localhost:8080/tarefa/eba75e58-bec5-4a75-a2de-d7ed1eaabea9 \
+ -H "Authorization: Bearer eyJhbGci..." \
   -H "Content-Type: application/json" \
   -d '{"nome":"Comprar pao atualizado","descricao":"Comprar pao na padaria","realizado":true,"prioridade":2}'
 ```
@@ -258,7 +289,8 @@ curl -X PUT http://localhost:8080/tarefa/eba75e58-bec5-4a75-a2de-d7ed1eaabea9 \
 ### Deletar Tarefa
 
 ```bash
-curl -X DELETE http://localhost:8080/tarefa/eba75e58-bec5-4a75-a2de-d7ed1eaabea9
+curl -X DELETE http://localhost:8080/tarefa/eba75e58-bec5-4a75-a2de-d7ed1eaabea9 \
+ -H "Authorization: Bearer eyJhbGci..."
 ```
 
 ```json
@@ -316,6 +348,9 @@ curl -X DELETE http://localhost:8080/tarefa/eba75e58-bec5-4a75-a2de-d7ed1eaabea9
 - Injeção de Dependências
 - Tratamento de Respostas de erro
 - Geração automática do Swagger com a OpenAPI
+- Autenticação JWT com Spring Security
+- Criptografia de senhas com BCrypt
+- Autorização baseada em roles (ROLE_USER)
 
 ## 🗂️ Estrutura do projeto
 
@@ -330,6 +365,7 @@ As pastas abaixo ficam em `src/main/java/com/todolist/list/`:
 - `repository/`: interfaces de acesso e persistência de dados com Spring Data JPA.
 - `service/`: regras e operações de negócio relacionadas às tarefas.
 - `validator/`: validações personalizadas para os dados das tarefas.
+- `security/`: configuração de segurança da aplicação, incluindo autenticação JWT e autorização de acesso.
 
 Os testes ficam em `src/test/java/com/todolist/list/`, nas pastas `controller/` e `service/`, que cobrem essas respectivas camadas.
 
@@ -367,6 +403,8 @@ spring.datasource.password=${SPRING_DATASOURCE_PASSWORD:1234}
 
 Nota: as tabelas são criadas automaticamente pelo Hibernate (ddl-auto=update).
 
+O segredo do JWT tem um fallback de desenvolvimento no application.properties. Em produção (Render), defina a variável de ambiente API_SECURITY_TOKEN_SECRET com uma chave Base64 própria — o fallback não deve ser usado fora do ambiente local.
+
 ### 3. Executar a aplicação
 
 ```bash
@@ -398,7 +436,7 @@ O projeto conta com testes unitários para as camadas de **Service** e **Control
 
 **Controller (TarefaControllerTest)**
 
-- Status HTTP corretos (200, 201, 400, 404, 405).
+- Status HTTP corretos (200, 201, 400, 401, 403, 404, 405).
 - Corpo da resposta (campos esperados, links HATEOAS).
 - Uso de @WebMvcTest(TarefaController.class) e MockMvc para simular requisições HTTP.
 
@@ -430,3 +468,5 @@ A documentação inclui:
 - Exemplos de requisição e resposta.
 - Schemas dos DTOs com validações.
 - Links HATEOAS de cada recurso.
+
+> O Swagger UI tem o botão Authorize (esquema bearerAuth). Faça login em /auth/login, copie o token e cole no campo — a partir daí o Swagger envia o header Authorization automaticamente.
