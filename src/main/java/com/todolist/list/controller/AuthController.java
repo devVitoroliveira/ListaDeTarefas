@@ -62,7 +62,7 @@ public class AuthController {
         String senhaCriptografada = passwordEncoder.encode(dados.senha());
 
         // Cria e salva o novo usuário
-        Usuario novoUsuario = new Usuario(dados.email(), senhaCriptografada, dados.role());
+        Usuario novoUsuario = new Usuario(dados.email(), senhaCriptografada, "ROLE_USER");
         usuarioRepository.save(novoUsuario);
 
         return ResponseEntity.status(201).build();
