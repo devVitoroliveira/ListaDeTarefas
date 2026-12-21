@@ -15,9 +15,6 @@ import com.todolist.list.repository.UsuarioRepository;
 import com.todolist.list.service.TarefaService;
 
 import org.springframework.http.MediaType;
-import org.springframework.security.web.AuthenticationEntryPoint;
-import org.springframework.security.web.access.AccessDeniedHandler;
-
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -39,10 +36,6 @@ public class SecurityIntegrationTest {
     private TokenService tokenService;
     @MockitoBean
     private UsuarioRepository usuarioRepository;
-    @MockitoBean
-    private AuthenticationEntryPoint authenticationEntryPoint;
-    @MockitoBean
-    private AccessDeniedHandler accessDeniedHandler;
 
     @Test
     void deveRetornar403_QuandoUsuarioSemRoleUserTentaCriarTarefa() throws Exception {
