@@ -67,6 +67,8 @@ public class TarefaController {
     @ApiResponse(responseCode = "404", description = "Nenhuma tarefa encontrada", content = @Content(mediaType = "application/json", schema = @Schema(implementation = StandardError.class)))
     @ApiResponse(responseCode = "405", description = "Método HTTP não permitido para o recurso solicitado", content = @Content(mediaType = "application/json", schema = @Schema(implementation = StandardError.class)))
     @ApiResponse(responseCode = "500", description = "Erro interno do servidor", content = @Content(mediaType = "application/json", schema = @Schema(implementation = StandardError.class)))
+    @ApiResponse(responseCode = "401", description = "Token ausente ou inválido", content = @Content(mediaType = "application/json", schema = @Schema(implementation = StandardError.class)))
+    @ApiResponse(responseCode = "403", description = "Acesso negado. O usuário não tem permissão para acessar o recurso solicitado", content = @Content(mediaType = "application/json", schema = @Schema(implementation = StandardError.class)))
     @GetMapping
     public ResponseEntity<CollectionModel<EntityModel<TarefaModel>>> getAllTarefas(
             @AuthenticationPrincipal Usuario usuario) {
